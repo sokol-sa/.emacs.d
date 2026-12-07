@@ -39,9 +39,12 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; UI: прибираємо елементи до створення першого фрейму (без "блимання")
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-(push '(menu-bar-lines . 0) default-frame-alist)
-(push '(tool-bar-lines . 0) default-frame-alist)
-(push '(vertical-scroll-bars) default-frame-alist)
+(setf (alist-get 'menu-bar-lines default-frame-alist) 0)
+(setf (alist-get 'tool-bar-lines default-frame-alist) 0)
+(setf (alist-get 'vertical-scroll-bars default-frame-alist) 0)
+;; (push '(menu-bar-lines . 0) default-frame-alist)
+;; (push '(tool-bar-lines . 0) default-frame-alist)
+;; (push '(vertical-scroll-bars) default-frame-alist)
 (setq frame-inhibit-implied-resize t)
 
 ;;; early-init.el ends here
