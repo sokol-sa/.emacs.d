@@ -41,7 +41,8 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 (setf (alist-get 'menu-bar-lines default-frame-alist) 0)
 (setf (alist-get 'tool-bar-lines default-frame-alist) 0)
-(setf (alist-get 'vertical-scroll-bars default-frame-alist) 0)
+;; Для смуг прокрутки "вимкнено" — це nil, а не 0 (0 означає типову смугу).
+(setf (alist-get 'vertical-scroll-bars default-frame-alist nil nil) nil)
 ;; (push '(menu-bar-lines . 0) default-frame-alist)
 ;; (push '(tool-bar-lines . 0) default-frame-alist)
 ;; (push '(vertical-scroll-bars) default-frame-alist)

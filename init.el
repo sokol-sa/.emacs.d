@@ -28,8 +28,9 @@
 
 ;; use-package є частиною ядра в Emacs 29+
 (require 'use-package)
-(setq use-package-always-ensure t
-      use-package-expand-minimally t)
+;; Без use-package-expand-minimally: помилка в одному блоці стає
+;; попередженням і не обриває завантаження решти init.el.
+(setq use-package-always-ensure t)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Memory Management
@@ -378,6 +379,9 @@
   :if (or (memq window-system '(mac ns x pgtk)) (daemonp))
   :demand t
   :config
+  ;; API-ключі для gptel теж беремо з оболонки.
+  (dolist (var '("GEMINI_API_KEY" "ANTHROPIC_API_KEY" "OPENAI_API_KEY"))
+    (add-to-list 'exec-path-from-shell-variables var))
   (exec-path-from-shell-initialize))
 
 ;; Запасний варіант: ~/.local/bin (туди ставиться claude) завжди в PATH,
@@ -401,5 +405,85 @@
   :config
   ;; Дає Claude доступ до xref, imenu, project, діагностики Eglot/Flymake
   (claude-code-ide-emacs-tools-setup))
+
+;;; --- Інтеграція з LLM через gptel (macOS та Linux) ---
+
+;; gptel потребує Transient 0.7.8+; дозволяємо оновлювати вбудовані пакети
+(setq package-install-upgrade-built-in t)
+
+;; PATH і API-ключі підвантажує exec-path-from-shell (див. вище).
+
+(use-package gptel
+  :ensure t
+  :bind (("C-c g g" . gptel)              ; Окремий буфер чату
+         ("C-c g s" . gptel-send)         ; Надіслати запит з поточного буфера
+         ("C-c g m" . gptel-menu)         ; Меню: модель, промпт, контекст
+         ("C-c g r" . gptel-rewrite)      ; Переписати виділений фрагмент
+         ("C-c g a" . gptel-add)          ; Додати регіон, буфер або файл у контекст
+         ("C-c g k" . gptel-abort))       ; Перервати генерацію
+  :config
+  (require 'auth-source)
+  (require 'subr-x)
+  (require 'gptel-gemini)
+
+  (defun my/gptel-get-api-key (env-var host)
+    "Отримати API-ключ зі змінної ENV-VAR або з auth-source для HOST."
+    (or (let ((key (getenv env-var)))
+          (and key (not (string-empty-p key)) key))
+        (auth-source-pick-first-password :host host :user "apikey")
+        (user-error "Немає API-ключа: %s або запис для %s в authinfo"
+                    env-var host)))
+
+  (setq gptel-use-curl (and (executable-find "curl") t))
+  (setq gptel-default-mode 'org-mode)
+
+  ;; Автопрокручування під час відповіді та курсор у кінець після неї
+  (add-hook 'gptel-post-stream-hook #'gptel-auto-scroll)
+  (add-hook 'gptel-post-response-functions #'gptel-end-of-response)
+
+  ;; --- Хмарні провайдери ---
+
+  ;; 1. Google Gemini: типова модель Gemini 4 Neon, рівень міркувань medium.
+  ;;    У вбудованому списку gptel цієї моделі ще немає, тому додаємо її самі.
+  (setq gptel-model 'gemini-4-neon
+        gptel-backend
+        (gptel-make-gemini "Gemini"
+          :stream t
+          :key (lambda ()
+                 (my/gptel-get-api-key "GEMINI_API_KEY"
+                                       "generativelanguage.googleapis.com"))
+          :models
+          (cons '(gemini-4-neon
+                  :description "Gemini 4 Neon, thinking level medium"
+                  :capabilities (tool-use json media url)
+                  :mime-types ("image/png" "image/jpeg" "image/webp"
+                               "image/heic" "image/heif"
+                               "application/pdf" "text/plain"
+                               "text/csv" "text/html")
+                  :context-window 1000
+                  :input-cost 3.00
+                  :output-cost 15.00
+                  :request-params
+                  (:generationConfig
+                   (:thinkingConfig (:thinkingLevel "MEDIUM"
+                                     :includeThoughts t))))
+                gptel--gemini-models)))
+
+  ;; 2. Anthropic (Claude)
+  (gptel-make-anthropic "Claude"
+    :stream t
+    :key (lambda ()
+           (my/gptel-get-api-key "ANTHROPIC_API_KEY"
+                                 "api.anthropic.com")))
+
+  ;; 3. OpenAI (ChatGPT): бекенд більше не створюється автоматично
+  (setq gptel-api-key
+        (lambda ()
+          (my/gptel-get-api-key "OPENAI_API_KEY"
+                                "api.openai.com")))
+  (gptel-make-openai "ChatGPT"
+    :stream t
+    :key 'gptel-api-key))
+
 
 ;;; init.el ends here
