@@ -195,7 +195,14 @@
   :config (setq inferior-lisp-program "sbcl"))
 
 (use-package racket-mode
-  :mode "\\.rkt\\'")
+  :mode "\\.rkt\\'"
+  :config
+  ;; Офіційний інсталятор кладе Racket у "/Applications/Racket v*/bin",
+  ;; якого немає в PATH; беремо найновішу версію звідти.
+  (unless (executable-find racket-program)
+    (when-let* ((bin (car (last (file-expand-wildcards
+                                 "/Applications/Racket v*/bin/racket")))))
+      (setq racket-program bin))))
 
 (use-package cider
   :commands (cider-jack-in cider-connect))
